@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>BulSU Document Tracker</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="icon" href="bulsuLogo.png" type="image/png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <img src="bulsuLogo.png" alt="BulSU Logo" />
+        <h2 id="title">BulSU Document Tracker</h2>
+        <div class="nav-buttons">
+          <button class="tab-btn active" data-tab="send">Send</button>
+          <button class="tab-btn" data-tab="receive">Receive</button>
+          <button class="tab-btn" data-tab="track">Track</button>
+          <button class="tab-btn" id="logoutBtn" class="logout-btn">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Send Documents Tab -->
+      <section id="send" class="tab active portal-section">
+        <div class="portal-section-content">
+          <h1 class="portal-section-title">Send Documents</h1>
+
+          <form id="portalForm-send" action="documentSend.php" method="post">
+            <div class="form-group">
+              <label for="sendDocName">Document Name / Nature of Communication:</label>
+              <input type="text" id="sendDocName" name="docName" required />
+            </div>
+
+            <div class="form-group">
+              <label for="sendReferringTo">Referring To:</label>
+              <input type="text" id="sendReferringTo" name="referringTo" />
+            </div>
+
+            <div class="form-group">
+              <label id="send-comm-label">Type of Communication:</label>
+              <div class="radio-group">
+                <label>
+                  <input
+                    type="radio"
+                    name="sendDocType"
+                    value="Internal Communication"
+                    required
+                  />
+                  Internal
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="sendDocType"
+                    value="External Communication"
+                  />
+                  External
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group-row">
+              <div class="form-group">
+                <label for="sourceUsernameSend">Source Office Name:</label>
+                <input
+                  type="text"
+                  id="sourceUsernameSend"
+                  name="sourceUsername"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="sourcePasswordSend">Source Office Password:</label>
+                <input
+                  type="password"
+                  id="sourcePasswordSend"
+                  name="sourcePassword"
+                  required
+                />
+              </div>
+            </div>
+
+            <input type="hidden" id="docTagInput" name="docTag" />
+
+            <div class="form-actions">
+              <button type="button" class="btn-primary" id="generateBtn">
+                Generate Tag & QR
+              </button>
+              <button type="button" id="resetSendBtn">Reset</button>
+              <button type="submit" class="btn-primary" id="sendSubmitBtn">
+                Submit
+              </button>
+            </div>
+
+            <div id="generatedArea">
+              <div id="qrContainer">
+                <img
+                  id="qrImage"
+                  alt="QR Code"
+                />
+                <small>Scan to open document tag</small>
+              </div>
+              <div id="tagContainer">
+                <label>Document Tag</label>
+                <div id="docTag"></div>
+                <div class="form-actions">
+                  <button type="button" id="copyTagBtn">Copy Tag</button>
+                  <button type="button" id="printQrBtn">Print QR</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <script>
+          (function () {
+            const generateBtn = document.getElementById("generateBtn");
+            const resetBtn = document.getElementById("resetSendBtn");
+            const qrImage = document.getElementById("qrImage");
+            const docTagDiv = document.getElementById("docTag");
+            const docTagInput = document.getElementById("docTagInput");
+            const generatedArea = document.getElementById("generatedArea");
+            const copyBtn = document.getElementById("copyTagBtn");
+            const printBtn = document.getElementById("printQrBtn");
+
+            function makeTag() {
+              const ts = Date.now().toString(36).toUpperCase();
+              const rnd = Math.random().toString(36).slice(2, 8).toUpperCase();
+              return `BULSU-${ts}-${rnd}`;
+            }
+
+            function setQRfor(tag) {
+              const data = encodeURIComponent(tag);
+              qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${data}`;
+            }
+
+            generateBtn.addEventListener("click", function () {
+              const tag = makeTag();
+              docTagDiv.textContent = tag;
+              docTagInput.value = tag;
+              setQRfor(tag);
+              generatedArea.classList.add("show");
+            });
+
+            resetBtn.addEventListener("click", function () {
+              docTagDiv.textContent = "";
+              docTagInput.value = "";
+              qrImage.src = "";
+              generatedArea.classList.remove("show");
+              document.getElementById("portalForm-send").reset();
+            });
+
+            copyBtn.addEventListener("click", function () {
+              const tag = docTagInput.value;
+              if (!tag) return;
+              navigator.clipboard?.writeText(tag).then(() => {
+                copyBtn.textContent = "Copied!";
+                setTimeout(() => (copyBtn.textContent = "Copy Tag"), 1200);
+              });
+            });
+
+            printBtn.addEventListener("click", function () {
+              const tag = docTagInput.value;
+              const src = qrImage.src;
+              if (!tag || !src) return;
+
+              const printHtml = `
+                <!doctype html>
+                <html>
+                  <head>
+                    <meta charset="utf-8">
+                    <title>Print QR - ${tag}</title>
+                    <style>
+                      @page { size: 8.5in 11in; margin: 0.5in; }
+                      html,body { height:100%; margin:0; padding:0; }
+                      body { display:flex; align-items:center; justify-content:center; font-family: Arial, sans-serif; }
+                      .sheet { width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+                      .qr { width:300px; height:300px; }
+                      .tag { font-family: monospace; margin-top:16px; font-size:18px; word-break:break-all; }
+                    </style>
+                  </head>
+                  <body>
+                    <div class="sheet">
+                      <img class="qr" src="${src}" alt="QR">
+                      <div class="tag">${tag}</div>
+                    </div>
+                  </body>
+                </html>
+              `;
+
+              const w = window.open("", "_blank");
+              if (!w) {
+                alert("Popup blocked. Allow popups to print.");
+                return;
+              }
+              w.document.open();
+              w.document.write(printHtml);
+              w.document.close();
+              w.focus();
+              setTimeout(() => {
+                w.print();
+              }, 600);
+            });
+          })();
+        </script>
+      </section>
+
+      <!-- Receive Documents Tab -->
+      <section id="receive" class="tab portal-section">
+        <div class="portal-section-content">
+          <h1 class="portal-section-title">Receive Documents</h1>
+          <form id="portalForm-receive" action="documentSourceCheck.php" method="post">
+            <div class="form-group-row">
+              <div class="form-group">
+                <label for="receiverUsername">Receiving Office Name:</label>
+                <input
+                  type="text"
+                  id="receiverUsername"
+                  name="receiverUsername"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="receiverPassword">Receiving Office Password:</label>
+                <input
+                  type="password"
+                  id="receiverPassword"
+                  name="receiverPassword"
+                  required
+                />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Submit</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Track Documents Tab -->
+      <section id="track" class="tab portal-section">
+        <div class="portal-section-content">
+          <h1 class="portal-section-title">Track Documents</h1>
+          <form id="portalForm-track">
+            <div class="form-group">
+              <label for="username">Office Username:</label>
+              <input type="text" id="username" name="username" required />
+            </div>
+            <div class="form-group">
+              <label for="password">Office Password:</label>
+              <input type="password" id="password" name="password" required />
+            </div>
+            <div class="form-group">
+              <label for="fileID">Unique File ID:</label>
+              <input type="text" id="fileID" name="fileID" required />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Track</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- About Developer Tab -->
+      <!-- <section id="about" class="tab portal-section">
+        <div class="portal-section-content">
+          <h1 class="portal-section-title">About Developer</h1>
+          <img src="dom.png" id="domImage" alt="Developer Photo" />
+          <h1>Full-Stack Developer</h1>
+          <p>
+            Developed by Larence Dominic T. Sto. Tomas, in compliance to Elective 1.
+          </p>
+        </div>
+      </section> -->
+    </main>
+
+    <div id="popup"></div>
+
+    <script>
+      // Check authentication on page load
+      document.addEventListener("DOMContentLoaded", async function () {
+        try {
+          const response = await fetch("checkAuth.php");
+          const data = await response.json();
+          
+          if (!data.authenticated) {
+            window.location.href = "login.html";
+          }
+        } catch (err) {
+          console.error("Auth check error:", err);
+          window.location.href = "login.html";
+        }
+      });
+
+      // Logout functionality
+      document.getElementById("logoutBtn")?.addEventListener("click", async function () {
+        if (confirm("Are you sure you want to logout?")) {
+          localStorage.removeItem("adminToken");
+          await fetch("logout.php");
+          window.location.href = "login.html";
+        }
+      });
+
+      const buttons = document.querySelectorAll(".tab-btn");
+      const tabs = document.querySelectorAll(".tab");
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          buttons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+
+          const target = btn.getAttribute("data-tab");
+          tabs.forEach((tab) => {
+            tab.classList.remove("active");
+            if (tab.id === target) {
+              tab.classList.add("active");
+            }
+          });
+        });
+      });
+
+      function showPopup(message, isSuccess = true) {
+        const popup = document.getElementById("popup");
+        popup.textContent = message;
+        popup.style.background = isSuccess
+          ? "linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
+          : "#e74c3c";
+        popup.style.display = "block";
+
+        setTimeout(() => {
+          popup.style.display = "none";
+        }, 4000);
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        const formHandlers = {
+          "portalForm-receive": "documentSourceCheck.php",
+          "portalForm-track": "trackDocument.php",
+        };
+
+        for (const [formId, endpoint] of Object.entries(formHandlers)) {
+          const form = document.getElementById(formId);
+          if (!form) continue;
+
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            const formData = new FormData(form);
+
+            fetch(endpoint, {
+              method: "POST",
+              body: formData,
+            })
+              .then((res) => {
+                if (!res.ok) {
+                  throw new Error("Network response was not OK");
+                }
+                return res.json();
+              })
+              .then((data) => {
+                const message = data.message || "Operation completed.";
+                const isSuccess = data.status === "success";
+                showPopup(message, isSuccess);
+
+                if (isSuccess) {
+                  form.reset();
+                }
+              })
+              .catch((err) => {
+                console.error("Fetch error:", err);
+                showPopup("Something went wrong. Please try again.", false);
+              });
+          });
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>BulSU Document Tracker - Login</title>
+    <link rel="stylesheet" href="style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body class="login-page">
+    <div class="login-container">
+      <div class="login-card">
+        <img src="bulsuLogo.png" alt="BulSU Logo" class="login-logo" />
+        <h1 class="login-title">BulSU Document Tracker</h1>
+        <p class="login-subtitle">Admin Portal Login</p>
+
+        <form id="loginForm" class="login-form">
+          <div class="form-group">
+            <label for="loginUsername">Username:</label>
+            <input
+              type="text"
+              id="loginUsername"
+              name="username"
+              placeholder="Enter your username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="loginPassword">Password:</label>
+            <input
+              type="password"
+              id="loginPassword"
+              name="password"
+              placeholder="Enter your password"
+              required
+            />
+          </div>
+
+          <div class="login-remember">
+            <input type="checkbox" id="rememberMe" name="rememberMe" />
+            <label for="rememberMe">Remember me</label>
+          </div>
+
+          <button type="submit" class="btn-primary login-btn">Login</button>
+        </form>
+
+        <div id="loginError" class="login-error"></div>
+      </div>
+    </div>
+
+    <div id="popup"></div>
+
+    <script>
+      document.getElementById("loginForm").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const username = document.getElementById("loginUsername").value;
+        const password = document.getElementById("loginPassword").value;
+        const rememberMe = document.getElementById("rememberMe").checked;
+        const errorDiv = document.getElementById("loginError");
+
+        errorDiv.textContent = "";
+
+        try {
+          const response = await fetch("login.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: `username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&rememberMe=${rememberMe}`,
+          });
+
+          const data = await response.json();
+
+          if (data.status === "success") {
+            // Store session or redirect
+            localStorage.setItem("adminToken", data.token);
+            if (rememberMe) {
+              localStorage.setItem("username", username);
+            }
+            window.location.href = "index.html";
+          } else {
+            errorDiv.textContent = data.message || "Login failed. Please try again.";
+            errorDiv.style.display = "block";
+          }
+        } catch (err) {
+          console.error("Login error:", err);
+          errorDiv.textContent = "Connection error. Please try again.";
+          errorDiv.style.display = "block";
+        }
+      });
+
+      // Pre-fill username if remembered
+      window.addEventListener("DOMContentLoaded", function () {
+        const savedUsername = localStorage.getItem("username");
+        if (savedUsername) {
+          document.getElementById("loginUsername").value = savedUsername;
+          document.getElementById("rememberMe").checked = true;
+        }
+      });
+    </script>
+  </body>
+</html>

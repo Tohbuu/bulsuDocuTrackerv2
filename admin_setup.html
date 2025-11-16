@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Admin Setup - BulSU Document Tracker</title>
+    <link rel="stylesheet" href="style.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      .admin-setup-container {
+        max-width: 600px;
+        margin: 2rem auto;
+        padding: 2rem;
+      }
+
+      .setup-section {
+        background: white;
+        border-radius: 12px;
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .setup-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-bottom: 1.5rem;
+        color: #333;
+      }
+
+      .admin-list {
+        margin-top: 1.5rem;
+      }
+
+      .admin-item {
+        background: #f8f9fa;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 0.75rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .admin-info {
+        flex: 1;
+      }
+
+      .admin-username {
+        font-weight: 600;
+        color: #333;
+      }
+
+      .admin-email {
+        font-size: 0.85rem;
+        color: #666;
+        margin-top: 0.25rem;
+      }
+
+      .admin-actions {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .btn-small {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .btn-delete {
+        background: #e74c3c;
+        color: white;
+      }
+
+      .btn-delete:hover {
+        background: #c0392b;
+      }
+
+      .success-message {
+        background: #d4edda;
+        color: #155724;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+        display: none;
+      }
+
+      .error-message {
+        background: #f8d7da;
+        color: #721c24;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1rem;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="admin-setup-container">
+      <div class="setup-section">
+        <h1 class="setup-title">Admin Account Setup</h1>
+
+        <div id="successMessage" class="success-message"></div>
+        <div id="errorMessage" class="error-message"></div>
+
+        <form id="createAdminForm">
+          <div class="form-group">
+            <label for="newUsername">Username:</label>
+            <input
+              type="text"
+              id="newUsername"
+              name="username"
+              placeholder="Enter admin username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="newPassword">Password:</label>
+            <input
+              type="password"
+              id="newPassword"
+              name="password"
+              placeholder="Enter password (min 6 characters)"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="newEmail">Email (Optional):</label>
+            <input
+              type="email"
+              id="newEmail"
+              name="email"
+              placeholder="admin@example.com"
+            />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Create Admin Account</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="setup-section">
+        <h2 class="setup-title">Existing Admin Accounts</h2>
+        <div id="adminList" class="admin-list">
+          <p>Loading admin accounts...</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const successMsg = document.getElementById("successMessage");
+      const errorMsg = document.getElementById("errorMessage");
+
+      function showMessage(message, isSuccess = true) {
+        const msgDiv = isSuccess ? successMsg : errorMsg;
+        const otherDiv = isSuccess ? errorMsg : successMsg;
+        
+        msgDiv.textContent = message;
+        msgDiv.style.display = "block";
+        otherDiv.style.display = "none";
+
+        setTimeout(() => {
+          msgDiv.style.display = "none";
+        }, 4000);
+      }
+
+      // Load admin list
+      async function loadAdminList() {
+        try {
+          const response = await fetch("setup_admin.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: "action=list",
+          });
+
+          const data = await response.json();
+
+          if (data.status === "success") {
+            const adminList = document.getElementById("adminList");
+            
+            if (data.data.length === 0) {
+              adminList.innerHTML = "<p>No admin accounts yet. Create one below.</p>";
+              return;
+            }
+
+            adminList.innerHTML = data.data
+              .map(
+                (admin) => `
+              <div class="admin-item">
+                <div class="admin-info">
+                  <div class="admin-username">${admin.username}</div>
+                  <div class="admin-email">${admin.email || "No email"}</div>
+                  <small style="color: #999;">Last login: ${admin.last_login || "Never"}</small>
+                </div>
+                <div class="admin-actions">
+                  <button type="button" class="btn-small btn-delete" onclick="deleteAdmin(${admin.id})">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            `
+              )
+              .join("");
+          }
+        } catch (err) {
+          console.error("Error loading admin list:", err);
+          showMessage("Failed to load admin accounts.", false);
+        }
+      }
+
+      // Create admin
+      document.getElementById("createAdminForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const username = document.getElementById("newUsername").value;
+        const password = document.getElementById("newPassword").value;
+        const email = document.getElementById("newEmail").value;
+
+        try {
+          const response = await fetch("setup_admin.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: `action=create&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&email=${encodeURIComponent(email)}`,
+          });
+
+          const data = await response.json();
+
+          if (data.status === "success") {
+            showMessage(`Admin account created: ${data.username}`, true);
+            document.getElementById("createAdminForm").reset();
+            loadAdminList();
+          } else {
+            showMessage(data.message, false);
+          }
+        } catch (err) {
+          console.error("Error creating admin:", err);
+          showMessage("Failed to create admin account.", false);
+        }
+      });
+
+      // Delete admin
+      async function deleteAdmin(adminId) {
+        if (!confirm("Are you sure you want to delete this admin account?")) {
+          return;
+        }
+
+        try {
+          const response = await fetch("setup_admin.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: `action=delete&id=${adminId}`,
+          });
+
+          const data = await response.json();
+
+          if (data.status === "success") {
+            showMessage("Admin account deleted.", true);
+            loadAdminList();
+          } else {
+            showMessage(data.message, false);
+          }
+        } catch (err) {
+          console.error("Error deleting admin:", err);
+          showMessage("Failed to delete admin account.", false);
+        }
+      }
+
+      // Load admin list on page load
+      window.addEventListener("DOMContentLoaded", loadAdminList);
+    </script>
+  </body>
+</html>
